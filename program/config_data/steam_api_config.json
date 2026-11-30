@@ -4,5 +4,20 @@
   "urls": {
     "base_url": "https://api.steampowered.com",
     "partner_url": "https://partner.steam-api.com"
+  },
+
+  "ban_types": ["vac_banned", "community_banned", "game_banned", "economy_banned"],
+
+
+  "flask": {
+    "README": "NEVER include your API key in version control or allow it to be exposed at runtime. Sensitive info should be stored in auth/.env and loaded properly.",
+
+    "host": "0.0.0.0",
+    "port": 5000,
+
+    "template_folder": "templates",
+    "static_folder": "static",
+
+    "debug": true
   }
 }

@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}{{ super() }} - Game Achievements{% endblock %}
+
+{% block content %}
+<div class="game-lookup-container">
+    <h1>Game Achievements</h1>
+    
+    <form id="game-form" class="game-form">
+        <div class="form-group">
+            <label for="app_id">App ID:</label>
+            <input 
+                type="text" 
+                id="app_id"
+                name="app_id" 
+                placeholder="e.g., 730 (CS:GO)"
+            >
+        </div>
+        <button type="button" id="load-schema-btn" class="btn btn-primary">Load Game</button>
+    </form>
+
+    <div id="loading" class="loading" style="display: none;">
+        <p>Loading game info...</p>
+    </div>
+
+    <div id="error" class="error" style="display: none;"></div>
+
+    <div id="game-info" style="display: none;">
+        <div class="game-header">
+            <div class="game-title">
+                <h2 id="game-name"></h2>
+            </div>
+        </div>
+
+        <!-- Form for user steam ID -->
+        <form id="achievements-form" class="achievements-form">
+            <div class="form-group">
+                <label for="steam_id">Steam ID:</label>
+                <input 
+                    type="text" 
+                    id="steam_id"
+                    name="steam_id" 
+                    placeholder="e.g., 76561198141974862"
+                >
+            </div>
+            <button type="submit" class="btn btn-primary">View My Achievements</button>
+        </form>
+
+        <!-- Tabs for filtering achievements -->
+        <div class="achievement-controls" style="display: none;" id="achievement-controls">
+            <div class="tabs">
+                <button class="tab-btn active" data-filter="all">
+                    All (<span id="total-count">0</span>)
+                </button>
+                <!-- Schema view tabs (visible/hidden) -->
+                <button class="tab-btn" data-filter="visible" style="display: none;" id="visible-tab">
+                    Visible (<span id="visible-count">0</span>)
+                </button>
+                <button class="tab-btn" data-filter="hidden" style="display: none;" id="hidden-tab">
+                    Hidden (<span id="hidden-count">0</span>)
+                </button>
+                <!-- User data tabs (achieved/locked) -->
+                <button class="tab-btn" data-filter="achieved" id="achieved-tab">
+                    Unlocked (<span id="achieved-count">0</span>)
+                </button>
+                <button class="tab-btn" data-filter="locked" id="locked-tab">
+                    Locked (<span id="locked-count">0</span>)
+                </button>
+            </div>
+
+            <div class="sort-controls">
+                <span class="sort-label">Sort by:</span>
+                <div class="sort-buttons">
+                    <button class="sort-btn active" data-sort="display_name">Name</button>
+                    <button class="sort-btn" data-sort="unlock_time">Time</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Achievements Display -->
+        <div class="achievements-container" id="achievements-container">
+        </div>
+    </div>
+</div>
+
+<!-- Search History Sidebar -->
+<div class="history-sidebar">
+    <div class="history-panel">
+        <div class="history-header">
+            <h3>Search History</h3>
+            <button id="clear-history-btn" class="btn btn-sm btn-danger">Clear All</button>
+        </div>
+        <div id="history-list" class="history-list">
+            <p class="history-empty">No searches yet</p>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/api.js') }}"></script>
+<script src="{{ url_for('static', filename='js/achievements.js') }}"></script>
+<script src="{{ url_for('static', filename='js/history.js') }}"></script>
+
+<style>
+    .loading, .error {
+        padding: 1rem;
+        border-radius: 4px;
+        margin: 1rem 0;
+    }
+
+    .loading {
+        background-color: rgba(0, 132, 255, 0.1);
+        color: #0084ff;
+        border: 1px solid #0084ff;
+    }
+
+    .error {
+        background-color: rgba(255, 107, 107, 0.1);
+        color: #ff6b6b;
+        border: 1px solid #ff6b6b;
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}{{ super() }} - Player Info{% endblock %}
+
+{% block content %}
+<div class="player-lookup-container">
+    <h1>Player Lookup</h1>
+    
+    <form id="player-form" class="player-form">
+        <div class="form-group">
+            <label for="steam_id">Enter Steam ID:</label>
+            <input 
+                type="text" 
+                id="steam_id"
+                name="steam_id" 
+                placeholder="e.g., 76561198141974862"
+            >
+        </div>
+        <button type="submit" class="btn btn-primary">Look Up Player</button>
+    </form>
+
+    <div id="loading" class="loading" style="display: none;">
+        <p>Loading player info...</p>
+    </div>
+
+    <div id="error" class="error" style="display: none;"></div>
+
+    <div id="player-info" style="display: none;">
+        <div class="player-header">
+            <div class="player-avatar">
+                <img id="player-avatar" src="" alt="Player Avatar">
+            </div>
+            <div class="player-basic-info">
+                <div class="player-name-status">
+                    <div>
+                        <h2 id="player-name"></h2>
+                        <p class="steam-id">id: <span id="player-steamid"></span></p>
+                    </div>
+                    <div class="player-status">
+                        <span class="status-badge" id="player-status"></span>
+                    </div>
+                </div>
+                <a id="profile-link" href="" target="_blank" class="btn btn-secondary">View Full Profile</a>
+            </div>
+        </div>
+
+        <div class="player-details">
+            <div class="detail-section">
+                <h3>Account Information</h3>
+                <div class="detail-item">
+                    <span class="label">Account Created:</span>
+                    <span class="value" id="account-created"></span>
+                </div>
+                <div class="detail-item">
+                    <span class="label">Last Logoff:</span>
+                    <span class="value" id="last-logoff"></span>
+                </div>
+            </div>
+
+            <div class="detail-section">
+                <h3>Location</h3>
+                <div class="detail-item">
+                    <span class="label">Country:</span>
+                    <span class="value" id="country"></span>
+                </div>
+                <div class="detail-item">
+                    <span class="label">State/Region:</span>
+                    <span class="value" id="state"></span>
+                </div>
+            </div>
+
+            <div class="detail-section">
+                <h3>Extra Data</h3>
+                <div class="detail-item">
+                    <span class="label">Primary Clan ID:</span>
+                    <span class="value" id="clan-id"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Search History Sidebar -->
+<div class="history-sidebar">
+    <div class="history-panel">
+        <div class="history-header">
+            <h3>Search History</h3>
+            <button id="clear-history-btn" class="btn btn-sm btn-danger">Clear All</button>
+        </div>
+        <div id="history-list" class="history-list">
+            <p class="history-empty">No searches yet</p>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/api.js') }}"></script>
+<script src="{{ url_for('static', filename='js/player.js') }}"></script>
+<script src="{{ url_for('static', filename='js/history.js') }}"></script>
+{% endblock %}

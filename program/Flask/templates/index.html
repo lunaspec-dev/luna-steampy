@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}{{ super() }} - Home{% endblock %}
+
+{% block content %}
+<div class="hero">
+    <h1>Luna-Steampy</h1>
+    <p>Search for games and explore their achievements and statistics</p>
+    
+    <div class="cta-buttons">
+        <a href="/game" class="btn btn-primary">View Game Achievements</a>
+        <a href="/user_info" class="btn btn-secondary">Look Up User</a>
+    </div>
+</div>
+
+<div class="info-section">
+    <h2>How It Works</h2>
+    <p>Search for a Steam game to view its achievement and stats schema with detailed descriptions.</p>
+</div>
+{% endblock %}

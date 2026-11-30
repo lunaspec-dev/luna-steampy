@@ -39,6 +39,14 @@ def load_config() -> dict:
         logger.error(f"Invalid JSON in config file: {e}")
         raise
 
+def load_flask_config() -> dict:
+    """Load Flask-specific configuration from the main config."""
+    config = load_config()
+    flask_config = config.get("flask", {})
+    if not flask_config:
+        logger.warning("No Flask configuration found in config file.")
+    return flask_config
+
 ### !!! ### LOOK HERE FOR AN EXAMPLE USAGE OF CONFIG VARIABLES ### !!! ###
 def load_example_games() -> dict:
     """Load example games from the app list file."""
@@ -53,7 +61,6 @@ def load_example_games() -> dict:
     except json.JSONDecodeError as e:
         logger.error(f"Invalid JSON in games file: {e}")
         return {}
-
 
 def load_example_steam_ids() -> dict:
     """Load example Steam IDs for testing bans feature.
@@ -83,14 +90,17 @@ auth_file = Path(__file__).parent.parent / "auth" / ".env"
 dotenv.load_dotenv(auth_file)
 
 CONFIG = load_config()
+FLASK_CONFIG = load_flask_config()
 
 # Expose configuration values
-STEAM_API_BASE_URL = CONFIG["urls"]["base_url"]
-STEAM_API_PARTNER_URL = CONFIG["urls"]["partner_url"]
 PERSONAL_STEAM_ID = os.getenv("PERSONAL_STEAM_ID")
 
-# Ban types for categorization (can be overridden via STEAM_BAN_TYPES env var)
-STEAM_BAN_TYPES = os.getenv("STEAM_BAN_TYPES", "vac_banned,community_banned,game_banned,economy_banned").split(",")
+STEAM_API_BASE_URL = CONFIG["urls"]["base_url"]
+STEAM_API_PARTNER_URL = CONFIG["urls"]["partner_url"]
+
+# You can add dicrect ban types here (in case new types are added in the future)
+default_ban_types = ["vac_banned", "community_banned", "game_banned", "economy_banned"]
+STEAM_BAN_TYPES = CONFIG.get("ban_types", default_ban_types)
 
 # Load example games
 EXAMPLE_GAMES = load_example_games()
