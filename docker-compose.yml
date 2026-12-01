@@ -1,9 +1,8 @@
-version: '3.8'
-
 services:
   # MongoDB database service
   mongodb:
-    image: mongo:latest
+    image: mongo:7.0
+    command: ["--quiet"]
     container_name: luna-mongo
     ports:
       - "27017:27017"
@@ -12,26 +11,35 @@ services:
     environment:
       MONGO_INITDB_DATABASE: steam_api_data
     healthcheck:
-      test: mongosh --eval 'db.adminCommand("ping")'
+      test: ["CMD", "mongosh", "--quiet", "mongodb://127.0.0.1:27017/admin", "--eval", "db.adminCommand({ ping: 1 })"]
       interval: 10s
       timeout: 5s
-      retries: 3
-      start_period: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - luna-network
 
   # Luna-Steampy application service
   luna-steampy:
     build: .
+    command: ["sleep", "infinity"]  # Placeholder command; replace with actual command to run your app if needed
     container_name: luna-steampy
     env_file:
     - ./auth/.env
     depends_on:
       mongodb:
         condition: service_healthy
+    ports:
+      - "5000:5000"
     volumes:
       - ./program:/app
     environment:
       MONGO_URI: mongodb://mongodb:27017/steam_api_data
       PYTHONUNBUFFERED: 1
+    dns:
+      - 127.0.0.11
+      - 8.8.8.8
+      - 8.8.4.4
     networks:
       - luna-network
 

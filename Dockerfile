@@ -18,5 +18,7 @@ COPY program/ .
 # Expose port if running a server (optional, for future API server)
 EXPOSE 5000
 
-# Default command - bash for manual testing
-CMD ["/bin/bash"]
+# Default command - run the Flask app
+CMD ["sleep", "infinity"]  # Placeholder command; replace with actual command to run your app if needed
+# The goal is to run Flask separately so that mongo can be started and logged independently.
+# currently running both blasts two outputs to the console and mongo makes flask unreadable.
