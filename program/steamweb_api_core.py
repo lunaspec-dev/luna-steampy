@@ -94,11 +94,8 @@ class SteamAPIHandler:
         self.partner_url = "https://partner.steam-api.com" # Base URL for the Steam Partner API
         self.available_endpoints = ALL_ENDPOINTS # Available endpoints loaded from the JSON file
 
-        self.database_manager = MongoDBManager() # Initialize the database manager for MongoDB
-
         ###################
-        # This is a lazy way to pull the api key and url and stuff, the api key will be stored safely in an environment variable, and the base urls will be stored in a config file. 
-        # This is to avoid hardcoding sensitive information into the codebase. (Even though steam api enpoints are public, will help to keep it out of hardcoded variables)
+        # API key and URLs are loaded from environment and config files to avoid hardcoding sensitive information
         ###################
 
     def _get_api_url(self, partner_api: bool = False) -> str:
@@ -237,8 +234,9 @@ class SteamAPIHandler:
             return validated_response
 
         except requests.exceptions.RequestException as e:
-            logging.error(f"API request failed: {e}")
-            error_response = {"error": f"Request failed: {str(e)}"}
+            # Log exception type only, never log full URL (contains API key)
+            logging.error(f"API request failed: {type(e).__name__}")
+            error_response = {"error": "Request failed. Check server logs for details."}
             if return_status:
                 return 500, error_response
             return error_response

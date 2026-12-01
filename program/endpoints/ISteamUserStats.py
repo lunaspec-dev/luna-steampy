@@ -5,6 +5,7 @@ from datetime import datetime # For converting unlocktime to human-readable form
 import time
 import asyncio
 import sys
+import logging
 from pathlib import Path
 import os
 
@@ -83,18 +84,18 @@ class ISteamUserStats(SteamAPIHandler):
         """
         # Parallel load using asyncio
         try:
-            return asyncio.run(
-                self._async_fetch_and_format(steamid, appid, differentiate_locked, sort_by, return_raw)
-            )
+            loop = asyncio.get_running_loop()
+            # Event loop already running (shouldn't happen in Flask, but warn if it does)
+            logging.warning("Event loop already running; falling back to sequential fetch")
+            # Fall back to sequential to avoid nested event loop error
+            return self.get_user_achievement_stats_for_game(steamid, appid, differentiate_locked, sort_by, return_raw)
         except RuntimeError:
-            # Fallback for environments where an event loop is already running
-            loop = asyncio.new_event_loop()
-            try:
-                return loop.run_until_complete(
-                    self._async_fetch_and_format(steamid, appid, differentiate_locked, sort_by, return_raw)
-                )
-            finally:
-                loop.close()
+            # No event loop running (normal case in Flask)
+            pass
+        
+        return asyncio.run(
+            self._async_fetch_and_format(steamid, appid, differentiate_locked, sort_by, return_raw)
+        )
 
     async def _async_fetch_and_format(self, steamid: str, appid: int, differentiate_locked: bool, sort_by: str, return_raw: bool) -> dict:
         """Async helper to fetch achievements and schema in parallel."""
