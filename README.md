@@ -59,6 +59,18 @@ Then follow [SETUP.md](docs/SETUP.md) to add your Steam credentials and choose y
 
 See [ENDPOINT_COVERAGE.md](docs/ENDPOINT_COVERAGE.md) for the full method reference.
 
+## Tech Stack
+
+| Component | Technology |
+|-----------|-----------|
+| **Language** | Python 3.12 |
+| **Web Framework** | Flask 3.1 |
+| **Database** | MongoDB 4.20 |
+| **API Client** | Requests 2.34 |
+| **Testing** | Pytest 9.2 |
+| **Package Manager** | pip |
+| **Containerization** | Docker & Docker Compose |
+
 ## Architecture Overview
 
 The library uses a **base handler pattern**. Each endpoint class inherits from `SteamAPIHandler`, which provides:
@@ -81,7 +93,7 @@ pytest tests/ -v -s
 
 ## Documentation
 
-- **[SETUP.md](docs/SETUP.md)** - Credentials, configuration, and "why no Docker yet?"
+- **[SETUP.md](docs/SETUP.md)** - Credentials, configuration and environment setup
 - **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** - Design patterns, three-layer pipeline, error handling
 - **[ENDPOINT_COVERAGE.md](docs/ENDPOINT_COVERAGE.md)** - Complete method list, why limited coverage
 - **[DETAILS.md](docs/DETAILS.md)** - Implementation philosophy, roadmap, data portability plans
