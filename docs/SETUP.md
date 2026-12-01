@@ -8,13 +8,19 @@ Get your API key from [Steam API Key registration](https://steamcommunity.com/de
 
 Find your 64-bit Steam ID at [steamid.io](https://steamid.io).
 
-Create `auth/.env` and add both:
+Create `auth/.env` and add your credentials:
 ```
 STEAM_API_KEY=YOUR_KEY_HERE
 PERSONAL_STEAM_ID=YOUR_ID_HERE
 ```
 
 Keep `auth/.env` in `.gitignore` (it already is by default). Use `auth/example.env` as a reference.
+
+**Optional:** For persistent Flask session signing (useful in production), generate and add `FLASK_SESSION_SECRET_KEY`:
+```bash
+python3 -c "import os; print(os.urandom(24).hex())"
+```
+Then add the output to `auth/.env` as `FLASK_SESSION_SECRET_KEY=your_generated_key`. If not set, Flask auto-generates a new one on each app restart.
 
 ## 2. Local Python Setup (No Docker)
 
@@ -48,7 +54,18 @@ If you want containerized execution with database integration:
 ./fresh-start.sh
 ```
 
-This performs a clean shutdown, removes old volumes, rebuilds the image, and starts all services fresh.
+This performs a clean shutdown, removes old volumes, rebuilds the image, and starts all services fresh. After it completes, you'll be in an interactive bash shell inside the container.
+
+**Next step:** Run Flask or tests:
+```bash
+# Start Flask development server
+python3 Flask/app.py
+
+# Or run tests instead
+pytest -v
+```
+
+Then access the app at `http://localhost:5000`
 
 ### Manual Setup
 ```bash
