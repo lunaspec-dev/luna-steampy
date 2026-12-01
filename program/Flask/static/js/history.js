@@ -113,6 +113,13 @@ class SearchHistory {
                 if (typeof currentData !== 'undefined') {
                     console.log('Updating currentData');
                     currentData = data;
+                    // FIX: Also update currentAppId and currentSort so sort buttons work correctly
+                    if (typeof currentAppId !== 'undefined') {
+                        currentAppId = gameId;
+                    }
+                    if (typeof currentSort !== 'undefined') {
+                        currentSort = sortBy;
+                    }
                     if (typeof displayAchievements === 'function') {
                         console.log('Calling displayAchievements');
                         displayAchievements();

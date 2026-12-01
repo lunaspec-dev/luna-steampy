@@ -21,7 +21,7 @@ echo ""
 echo "========================================"
 echo "Ready! Choose what to run next:"
 echo "  Run Flask: python3 Flask/app.py"
-echo "  Run tests: docker compose run --rm luna-steampy pytest -v"
+echo "  Run tests: pytest -v"
 echo "========================================"
 echo ""
 
