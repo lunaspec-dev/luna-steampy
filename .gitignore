@@ -14,8 +14,5 @@ __pycache__/
 .pytest_cache/
 
 # Explicit Whitelist
-!auth/example.env
-!program/config/examples/
-!program/config/examples/example_app_list.json
-!program/config/examples/achievements_raw_response.json 
+!auth/example.env 
 
