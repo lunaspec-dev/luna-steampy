@@ -1,28 +1,28 @@
 #!/bin/bash
 
 # Fresh start script for luna-steampy Docker environment
-# Performs a clean shutdown and rebuild of all services
+# Brings services to an idle ready state and opens an interactive shell
 
-set -e  # Exit on error
+set -euo pipefail
 
 echo "========================================"
 echo "Luna-Steampy Fresh Start"
 echo "========================================"
 echo ""
 
-echo "Attempting to perform a fresh start..."
 echo "Cleaning up existing containers and volumes..."
-docker-compose down -v
+docker compose down -v
 
 echo ""
-echo "Building Docker image..."
-docker-compose up -d --build
+echo "Building and starting services in ready state..."
+docker compose up -d --build
 
 echo ""
 echo "========================================"
-echo "Fresh start complete!"
-echo "Services are starting up..."
+echo "Ready! Choose what to run next:"
+echo "  Run Flask: python3 Flask/app.py"
+echo "  Run tests: docker compose run --rm luna-steampy pytest -v"
 echo "========================================"
 echo ""
-echo "To view logs: docker-compose logs -f"
-echo "To run tests: docker-compose run --rm luna-steampy pytest -v"
+
+exec docker exec -it luna-steampy bash
