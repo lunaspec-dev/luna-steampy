@@ -1,13 +1,10 @@
 """
 Configuration loader for Steam API Explorer.
-Loads and validates configuration from steam_api_config.json and example_app_list.json
+Loads and validates configuration from steam_api_config.json.
 
-Design: Config files in examples/ can be loaded as runtime variables. Sensitive or 
-temporary data (dev examples, pre-generated lists, test Steam IDs) lives locally but 
-stays out of version control via .gitignore, keeping the codebase clean while allowing 
-flexible local development workflows.
-
-If you want to take advantage and make your own just create any .json file in the examples/ directory and build a function in this script to assign it to a variable.
+Design: Configuration is centralized and environment-aware. Secrets (API keys, Steam IDs)
+load from auth/.env via dotenv. Flask, database, and API configs load from steam_api_config.json.
+Optional example data files are supported but not required for core functionality.
 """
 
 import json
@@ -17,6 +14,13 @@ from pathlib import Path
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+
+# Quiet down noisy third-party loggers (pymongo heartbeats/topology/command logs are very chatty at INFO)
+logging.getLogger("pymongo").setLevel(logging.WARNING)
+logging.getLogger("pymongo.command").setLevel(logging.WARNING)
+logging.getLogger("pymongo.connection").setLevel(logging.WARNING)
+logging.getLogger("pymongo.topology").setLevel(logging.WARNING)
+logging.getLogger("pymongo.serverSelection").setLevel(logging.WARNING)
 
 # Get the config directory (same directory as this file)
 CONFIG_DIR = Path(__file__).parent / "config_data"
@@ -94,6 +98,10 @@ FLASK_CONFIG = load_flask_config()
 
 # Expose configuration values
 PERSONAL_STEAM_ID = os.getenv("PERSONAL_STEAM_ID")
+
+# MongoDB URI: injected by docker-compose (service name "mongodb") when containerized,
+# falls back to localhost for direct/non-Docker runs.
+MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/steam_api_data")
 
 STEAM_API_BASE_URL = CONFIG["urls"]["base_url"]
 STEAM_API_PARTNER_URL = CONFIG["urls"]["partner_url"]

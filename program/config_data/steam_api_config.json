@@ -6,9 +6,6 @@
     "partner_url": "https://partner.steam-api.com"
   },
 
-  "ban_types": ["vac_banned", "community_banned", "game_banned", "economy_banned"],
-
-
   "flask": {
     "README": "NEVER include your API key in version control or allow it to be exposed at runtime. Sensitive info should be stored in auth/.env and loaded properly.",
 
@@ -19,5 +16,8 @@
     "static_folder": "static",
 
     "debug": true
-  }
+  },
+
+  "comment":  "This generally doesn't need to be changed unless the default behaviour starts failing for bans, added to test config feedthrough.",
+  "ban_types": ["vac_banned", "community_banned", "game_banned", "economy_banned"]
 }
