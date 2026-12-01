@@ -60,10 +60,14 @@ def run_concurrently(*calls: Call, max_workers: int | None = None) -> dict:
     Returns:
         dict: Mapping of label (or numeric index) to (result, elapsed_seconds) tuple
         
+    Raises:
+        ValueError: If two or more Call objects share the same label
+        
     Example:
-        results = handler.run_concurrently(
-            Call(handler.fetch_achievements, (steamid, appid), label="achievements"),
-            Call(handler.fetch_schema, (appid,), label="schema"),
+        stats = ISteamUserStats()
+        results = run_concurrently(
+            Call(stats.game_stat_manager.fetch_user_achievements, (steamid, appid), label="achievements"),
+            Call(stats.game_schema_manager.fetch_schema_for_game, (appid,), label="schema"),
         )
         raw_ach, ach_time = results["achievements"]
         schema_resp, schema_time = results["schema"]
@@ -72,6 +76,16 @@ def run_concurrently(*calls: Call, max_workers: int | None = None) -> dict:
         return {}
     
     keys = [c.label or i for i, c in enumerate(calls)]
+    # Check for duplicate labels
+    if len(keys) != len(set(keys)):
+        seen = set()
+        duplicates = set()
+        for k in keys:
+            if k in seen:
+                duplicates.add(k)
+            seen.add(k)
+        raise ValueError(f"Duplicate Call labels detected: {duplicates}")
+    
     with ThreadPoolExecutor(max_workers=max_workers or len(calls)) as executor:
         futures = [executor.submit(_timed_call, c.fn, c.args, c.kwargs) for c in calls]
         return {k: f.result() for k, f in zip(keys, futures)}
@@ -285,30 +299,6 @@ class SteamAPIHandler:
             if return_status:
                 return 500, error_response
             return error_response
-
-    def run_parallel_requests(self, *tasks):
-        """Execute multiple request methods in parallel with timing.
-        
-        Args:
-            *tasks: Tuples of (method, args_tuple)
-            
-        Example:
-            raw, schema = self.run_parallel(
-                (self.fetch_user_achievements, (steam_id, app_id)),
-                (self.fetch_schema_for_game, (app_id,))
-            )
-        """
-        with ThreadPoolExecutor(max_workers=len(tasks)) as executor:
-            futures = []
-            for method, args in tasks:
-                future = executor.submit(method, *args)
-                futures.append(future)
-            
-            results = []
-            for future in futures:
-                result = future.result()
-                results.append(result)
-            return tuple(results)
     
 def main():
     # Example usage of SteamAPIHandler

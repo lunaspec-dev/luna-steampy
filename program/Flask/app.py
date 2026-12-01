@@ -196,7 +196,7 @@ def api_game_achievements():
 def api_game_achievements_parallel():
     """Get achievements with parallel schema loading (simultaneous fetch of both).
     
-    This endpoint loads user achievements AND game schema in parallel using asyncio,
+    This endpoint loads user achievements AND game schema in parallel using ThreadPoolExecutor,
     reducing total latency from ~6s (sequential) to ~0.22s (parallel).
     
     Recommended for initial page load; subsequent requests should use regular endpoint.
