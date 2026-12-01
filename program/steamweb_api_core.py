@@ -16,6 +16,8 @@ import time # Handles the time delays between requests to the Steam API
 from datetime import datetime # For converting unix timestamps to human-readable format
 
 import logging # Handles the logging of errors and other information
+from dataclasses import dataclass, field
+from typing import Any, Callable
 
 import requests # Handles the HTTP requests to the Steam API
 from functools import wraps # Used for creating decorators to add functionality to functions, such as caching and error handling
@@ -31,10 +33,52 @@ auth_file = Path(__file__).parent.parent / "auth" / ".env" # Get the path to the
 dotenv.load_dotenv(auth_file) # Load environment variables from .env file
 
 
-def timed(label=None):
-    """Module-level decorator to measure execution time and inject _timing into result dict.
+@dataclass(frozen=True)
+class Call:
+    """Encapsulates a function call with args, kwargs, and an optional label for concurrent execution."""
+    fn: Callable[..., Any]
+    args: tuple = ()
+    kwargs: dict = field(default_factory=dict)
+    label: str | None = None
+
+
+def _timed_call(fn: Callable, args: tuple, kwargs: dict) -> tuple[Any, float]:
+    """Execute a function and return (result, elapsed_seconds) without modifying the result."""
+    start = time.perf_counter()
+    result = fn(*args, **kwargs)
+    elapsed = time.perf_counter() - start
+    return result, elapsed
+
+
+def run_concurrently(*calls: Call, max_workers: int | None = None) -> dict:
+    """Execute multiple calls in parallel. Returns {label_or_index: (result, elapsed_seconds)}.
     
-    Automatically adds '_timing' (in seconds) to returned dict without manual code.
+    Args:
+        *calls: Variable number of Call objects
+        max_workers: Max threads (default: number of calls)
+        
+    Returns:
+        dict: Mapping of label (or numeric index) to (result, elapsed_seconds) tuple
+        
+    Example:
+        results = handler.run_concurrently(
+            Call(handler.fetch_achievements, (steamid, appid), label="achievements"),
+            Call(handler.fetch_schema, (appid,), label="schema"),
+        )
+        raw_ach, ach_time = results["achievements"]
+        schema_resp, schema_time = results["schema"]
+    """
+    if not calls:
+        return {}
+    
+    keys = [c.label or i for i, c in enumerate(calls)]
+    with ThreadPoolExecutor(max_workers=max_workers or len(calls)) as executor:
+        futures = [executor.submit(_timed_call, c.fn, c.args, c.kwargs) for c in calls]
+        return {k: f.result() for k, f in zip(keys, futures)}
+
+
+def timed(label=None):
+    """Decorator to log execution time without modifying the returned data.
     
     Args:
         label (str, optional): Custom label for timing output. If None, uses function name.
@@ -44,16 +88,14 @@ def timed(label=None):
         def fetch_user_achievements(self, steamid, appid):
             return self.manager.fetch_user_achievements(steamid, appid)
             
-    Result automatically includes '_timing' key with execution time in seconds.
+    Returns the result unchanged; timing is logged only.
     """
     def decorator(func):
         @wraps(func)
         def wrapper(*args, **kwargs):
-            start = time.time()
+            start = time.perf_counter()
             result = func(*args, **kwargs)
-            elapsed = time.time() - start
-            if isinstance(result, dict):
-                result['_timing'] = elapsed
+            elapsed = time.perf_counter() - start
             tag = label or f"[TIMER] {func.__name__}"
             print(f"{tag}: {elapsed:.3f}s")
             return result
@@ -193,12 +235,12 @@ class SteamAPIHandler:
             logging.warning(f"Unexpected status code: {status_code}")
             return response if response else {"error": f"Unexpected status {status_code}"}
     
-    def _make_api_request(self, endpoint: str, params: dict = {}, partner_api: bool = False, return_status: bool = False) -> dict | tuple:
+    def _make_api_request(self, endpoint: str, params: dict | None = None, partner_api: bool = False, return_status: bool = False) -> dict | tuple:
         """Make a request to the Steam API and return the JSON response.
         
         Args:
             endpoint (str): The API endpoint to call (e.g., "/ISteamUser/GetPlayerSummaries/v2/").
-            params (dict, optional): Additional parameters to include in the request. Defaults to {}.
+            params (dict, optional): Additional parameters to include in the request. Defaults to None (creates fresh dict).
             partner_api (bool, optional): Whether to use the partner API URL. Defaults to False.
             return_status (bool, optional): If True, return (status_code, response). If False, return response only. Defaults to False.
         
@@ -206,6 +248,9 @@ class SteamAPIHandler:
             dict: JSON response (if return_status=False) or empty dict on error
             tuple: (status_code, response_dict) if return_status=True, or (500, {}) on error
         """
+        if params is None:
+            params = {}
+        
         params["key"] = self.api_key
         api_url = self._get_api_url(partner_api)
         request_url = f"{api_url}{endpoint}"

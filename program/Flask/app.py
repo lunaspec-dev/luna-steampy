@@ -87,9 +87,7 @@ def api_game_schema():
         
         # Fetch fresh schema from API
         stats = ISteamUserStats()
-        start = time.time()
         schema_response = stats.fetch_schema_for_game(int(app_id))
-        elapsed = time.time() - start
         
         if not schema_response or "game" not in schema_response:
             return jsonify({'error': 'Failed to fetch schema from Steam API'}), 503
@@ -99,8 +97,6 @@ def api_game_schema():
         
         # Cache it for 24 hours
         schema_cache.set(schema_cache_key, schema)
-        
-        print(f"[API CALL] fetch_schema_for_game: {elapsed:.3f}s")
         return jsonify(schema)
     except Exception as e:
         print(f"Error fetching game schema: {e}")
@@ -146,14 +142,11 @@ def api_game_achievements():
             print(f"[CACHE HIT] Raw achievements")
         else:
             # Fetch just the user's achievements (schema should already be cached)
-            start = time.time()
             raw_response = stats.fetch_user_achievements(steam_id, int(app_id))
-            elapsed = time.time() - start
             
             if not raw_response or isinstance(raw_response, dict) and 'error' in raw_response:
                 return jsonify({'error': 'Failed to fetch achievements (may not own game or access denied)'}), 403
             
-            print(f"[API CALL] fetch_user_achievements: {elapsed:.3f}s")
             api_cache.set(raw_cache_key, {'raw_achievements': raw_response})
         
         # Get schema from cache (should have been pre-cached by /api/game/schema)
@@ -163,20 +156,16 @@ def api_game_achievements():
             schema = cached_schema
         else:
             # Fallback: fetch schema if not cached (happens if /api/game/schema wasn't called first)
-            start = time.time()
             schema_response = stats.fetch_schema_for_game(int(app_id))
-            elapsed = time.time() - start
             
             if schema_response and "game" in schema_response:
                 schema = schema_response["game"].get("availableGameStats", {}).get("achievements", {})
                 schema_cache.set(schema_cache_key, schema)
-                print(f"[API CALL] fetch_schema_for_game (fallback): {elapsed:.3f}s")
             else:
                 schema = {}
                 print(f"[WARNING] Could not fetch schema for app_id {app_id}")
         
         # Format with requested sort (using backend sort logic)
-        start = time.time()
         achievements = stats.format_user_achievement_stats(
             raw_response=raw_response,
             appid=int(app_id),
@@ -185,8 +174,6 @@ def api_game_achievements():
             return_raw=False,
             achievement_schema=schema
         )
-        elapsed = time.time() - start
-        print(f"[FORMAT] format_user_achievement_stats ({sort_by}): {elapsed:.3f}s")
         
         # Cache this specific sort variation for future requests
         api_cache.set(sort_cache_key, achievements)

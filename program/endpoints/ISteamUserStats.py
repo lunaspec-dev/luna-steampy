@@ -3,7 +3,6 @@
 
 from datetime import datetime # For converting unlocktime to human-readable format
 import time
-import asyncio
 import sys
 import logging
 from pathlib import Path
@@ -15,7 +14,7 @@ import json
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 # Custom imports
-from steamweb_api_core import SteamAPIHandler, timed # Handles the HTTP requests and responses, and timing of API calls
+from steamweb_api_core import SteamAPIHandler, timed, Call, run_concurrently # Handles the HTTP requests and responses, and timing of API calls
 from config import PERSONAL_STEAM_ID, EXAMPLE_GAME_IDS # Configuration values for personal Steam ID and example game IDs
 
 
@@ -47,29 +46,11 @@ class ISteamUserStats(SteamAPIHandler):
         schema = schema_manager.fetch_schema_for_game(appid)
         return schema
 
-    def get_user_achievement_stats_for_game(self, steamid: str, appid: int, differentiate_locked: bool = True, sort_by: str = None, return_raw: bool = False) -> dict:
-        """Get formatted achievement stats for a player in a specific game.
-        
-        Full pipeline: fetch raw achievements → format with metadata → return usable data.
-        
-        Args:
-            steamid (str): Steam ID of the player
-            appid (int): App ID of the game
-            differentiate_locked (bool): Split achievements into achieved/locked dict. Defaults to True.
-            sort_by (str): Sort achievements by this key (e.g., 'name', 'unlock_time'). Defaults to None.
-            return_raw (bool): Include raw API response in result. Defaults to False.
-            
-        Returns:
-            dict: Formatted achievement stats with counts, game name, and achievements.
-        """
-        raw = self.fetch_user_achievements(steamid, appid)
-        return self.format_user_achievement_stats(raw, appid, differentiate_locked, sort_by, return_raw)
-
     def fetch_achievements_and_schema_parallel(self, steamid: str, appid: int, differentiate_locked: bool = True, sort_by: str = None, return_raw: bool = False) -> dict:
-        """Load achievements and schema simultaneously, then format with timing data.
+        """Load achievements and schema simultaneously using threads, then format with timing data.
         
         This method parallelizes two independent API calls (achievements + schema) to reduce total latency.
-        Instead of sequential (achievements + schema = ~6s), this runs in parallel (~0.22s).
+        Instead of sequential (~6s), this runs in parallel (~0.22s).
         
         Args:
             steamid (str): Steam ID of the player
@@ -79,80 +60,42 @@ class ISteamUserStats(SteamAPIHandler):
             return_raw (bool): Include raw API response in result. Defaults to False.
             
         Returns:
-            dict: Formatted achievement stats with both achievements and schema timings included.
-                  Result includes '_timing_achievements', '_timing_schema', '_timing_total' in milliseconds.
+            dict: Formatted achievement stats with timing metadata included.
+                  Includes '_timing_achievements', '_timing_schema', '_timing_total' in milliseconds.
         """
-        # Parallel load using asyncio
-        try:
-            loop = asyncio.get_running_loop()
-            # Event loop already running (shouldn't happen in Flask, but warn if it does)
-            logging.warning("Event loop already running; falling back to sequential fetch")
-            # Fall back to sequential to avoid nested event loop error
-            return self.get_user_achievement_stats_for_game(steamid, appid, differentiate_locked, sort_by, return_raw)
-        except RuntimeError:
-            # No event loop running (normal case in Flask)
-            pass
+        total_start = time.perf_counter()
         
-        return asyncio.run(
-            self._async_fetch_and_format(steamid, appid, differentiate_locked, sort_by, return_raw)
+        # Run both API calls in parallel
+        results = run_concurrently(
+            Call(self.game_stat_manager.fetch_user_achievements, (steamid, appid), label="achievements"),
+            Call(self.game_schema_manager.fetch_schema_for_game, (appid,), label="schema"),
         )
-
-    async def _async_fetch_and_format(self, steamid: str, appid: int, differentiate_locked: bool, sort_by: str, return_raw: bool) -> dict:
-        """Async helper to fetch achievements and schema in parallel."""
-        total_start = time.time()
         
-        # Launch both tasks concurrently
-        ach_task = asyncio.create_task(self._async_fetch_achievements(steamid, appid))
-        schema_task = asyncio.create_task(self._async_fetch_schema(appid))
+        raw_achievements, ach_elapsed = results["achievements"]
+        schema_response, schema_elapsed = results["schema"]
         
-        # Wait for both to complete
-        raw_achievements, schema_result = await asyncio.gather(ach_task, schema_task)
-        achievements_timing = raw_achievements.pop('_timing', 0)
-        schema_timing = schema_result.get("timing_ms", 0)
-        achievement_schema = schema_result.get("schema", {})
+        # Parse schema response
+        achievement_schema = {}
+        if isinstance(schema_response, dict):
+            achievement_schema = schema_response.get("game", {}).get("availableGameStats", {}).get("achievements", {}) or {}
         
         if not isinstance(raw_achievements, dict):
             raw_achievements = {}
         
         # Format using the pre-fetched schema
-        format_start = time.time()
+        format_start = time.perf_counter()
         formatted = self.format_user_achievement_stats(raw_achievements, appid, differentiate_locked, sort_by, return_raw, achievement_schema)
-        format_timing = (time.time() - format_start) * 1000
+        format_elapsed = time.perf_counter() - format_start
         
-        total_timing = (time.time() - total_start) * 1000
+        total_elapsed = time.perf_counter() - total_start
         
-        # Add timing metadata to result
-        formatted['_timing_achievements'] = achievements_timing * 1000  # Convert to ms
-        formatted['_timing_schema'] = schema_timing
-        formatted['_timing_format'] = format_timing
-        formatted['_timing_total'] = total_timing
+        # Add timing metadata to result (in milliseconds)
+        formatted['_timing_achievements'] = ach_elapsed * 1000
+        formatted['_timing_schema'] = schema_elapsed * 1000
+        formatted['_timing_format'] = format_elapsed * 1000
+        formatted['_timing_total'] = total_elapsed * 1000
         
         return formatted
-
-    async def _async_fetch_achievements(self, steamid: str, appid: int) -> dict:
-        """Async wrapper for fetching user achievements."""
-        start = time.time()
-        result = await asyncio.to_thread(self.game_stat_manager.fetch_user_achievements, steamid, appid)
-        if not isinstance(result, dict):
-            result = {}
-        elapsed = time.time() - start
-        result['_timing'] = elapsed
-        return result
-
-    async def _async_fetch_schema(self, appid: int) -> dict:
-        """Async wrapper for fetching game schema, returns schema payload + timing."""
-        start = time.time()
-        schema_response = await asyncio.to_thread(self.game_schema_manager.fetch_schema_for_game, appid)
-        elapsed = (time.time() - start) * 1000
-
-        achievement_schema = {}
-        if isinstance(schema_response, dict):
-            achievement_schema = schema_response.get("game", {}).get("availableGameStats", {}).get("achievements", {}) or {}
-
-        return {
-            "schema": achievement_schema,
-            "timing_ms": elapsed,
-        }
 
     def get_user_stats_for_game(self, steamid: str, appid: int) -> dict:
         """Get statistics for a player in a specific game."""

@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from ISteamUserStats import ISteamUserStats
+from steamweb_api_core import Call, run_concurrently
 from config import PERSONAL_STEAM_ID, EXAMPLE_GAME_IDS
 
 
@@ -34,8 +35,9 @@ def run_optimization_test():
     
     # Test 1: Fetch achievements only
     print("[TEST 1] fetch_user_achievements")
+    start = time.perf_counter()
     raw_achievements = stats.fetch_user_achievements(steamid, appid)
-    ach_time = raw_achievements.pop('_timing', 0)  # Extract timing from result
+    ach_time = time.perf_counter() - start
     print(f"  TOTAL Time: {ach_time:.3f}s")
     if raw_achievements and 'error' not in raw_achievements:
         ach_count = len(raw_achievements.get('playerstats', {}).get('achievements', []))
@@ -45,8 +47,9 @@ def run_optimization_test():
     
     # Test 2: Fetch schema only
     print(f"\n[TEST 2] fetch_schema_for_game")
+    start = time.perf_counter()
     raw_schema = stats.fetch_schema_for_game(appid)
-    schema_time = raw_schema.pop('_timing', 0)  # Extract timing from result
+    schema_time = time.perf_counter() - start
     print(f"  TOTAL Time: {schema_time:.3f}s")
     if raw_schema and 'game' in raw_schema:
         schema_count = len(raw_schema.get('game', {}).get('availableGameStats', {}).get('achievements', {}))
@@ -60,6 +63,7 @@ def run_optimization_test():
     # Extract achievement_schema dict
     achievement_schema = raw_schema.get("game", {}).get("availableGameStats", {}).get("achievements", {}) if raw_schema else {}
     
+    start = time.perf_counter()
     formatted = stats.format_user_achievement_stats(
         raw_achievements, 
         appid, 
@@ -67,20 +71,21 @@ def run_optimization_test():
         sort_by="display_name",
         achievement_schema=achievement_schema
     )
-    format_time = formatted.pop('_timing', 0)  # Extract timing from result
+    format_time = time.perf_counter() - start
     print(f"  TOTAL Time: {format_time:.3f}s")
     print(f"  Achieved: {formatted.get('achieved_count', 0)}")
     print(f"  Locked: {formatted.get('locked_count', 0)}")
     
     # Test 4: Format achievements (without pre-fetched schema - refetch)
     print(f"\n[TEST 4] format_user_achievement_stats (without schema - refetch)")
+    start = time.perf_counter()
     formatted_no_cache = stats.format_user_achievement_stats(
         raw_achievements, 
         appid, 
         differentiate_locked=True, 
         sort_by="display_name"
     )
-    format_refetch_time = formatted_no_cache.pop('_timing', 0)  # Extract timing from result
+    format_refetch_time = time.perf_counter() - start
     print(f"  TOTAL Time: {format_refetch_time:.3f}s")
     
     # Summary
@@ -103,7 +108,7 @@ def run_optimization_test():
     print(f"{'='*70}\n")
     
     # Test 5: Parallel loading (simultaneous achievements + schema)
-    print("[TEST 5] fetch_achievements_and_schema_parallel (ASYNC)")
+    print("[TEST 5] fetch_achievements_and_schema_parallel (THREADED)")
     parallel_result = stats.fetch_achievements_and_schema_parallel(steamid, appid)
     total_parallel = parallel_result.pop('_timing_total', 0)
     ach_parallel = parallel_result.pop('_timing_achievements', 0)
