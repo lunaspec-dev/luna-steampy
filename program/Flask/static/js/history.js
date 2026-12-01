@@ -89,6 +89,14 @@ class SearchHistory {
     }
 
     refetch(gameId, steamId, sortBy = 'display_name') {
+        // If we're not on the game page (no achievements display available here),
+        // navigate to the game page with query params so it can auto-load there.
+        if (typeof displayAchievements !== 'function') {
+            console.log('Not on game page, redirecting with params:', gameId, steamId, sortBy);
+            window.location.href = `/game?app_id=${gameId}&steam_id=${steamId}&sort_by=${sortBy}`;
+            return;
+        }
+
         // Directly fetch and display, bypassing the form
         console.log('History refetch called:', gameId, steamId, 'sort_by:', sortBy);
         const url = `/api/game/achievements?steam_id=${steamId}&app_id=${gameId}&sort_by=${sortBy}`;

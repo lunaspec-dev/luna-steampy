@@ -79,7 +79,7 @@ function displayPlayer(player) {
 
   // Set account information
   document.getElementById('account-created').textContent = data.timecreatedreadable || 'N/A';
-  document.getElementById('last-logoff').textContent = formatLastLogoff(data.lastlogoff) || 'N/A';
+  document.getElementById('last-logoff').textContent = data.lastlogoff || 'N/A';
 
   // Set location info
   document.getElementById('country').textContent = location.country || 'N/A';
@@ -90,22 +90,6 @@ function displayPlayer(player) {
 
   // Show player info section
   document.getElementById('player-info').style.display = 'block';
-}
-
-/**
- * Format last logoff timestamp to human-readable format
- * @param {number} timestamp - Unix timestamp
- * @returns {string} Formatted date string or empty if invalid
- */
-function formatLastLogoff(timestamp) {
-  if (!timestamp || timestamp === 0) return 'N/A';
-
-  try {
-    const date = new Date(timestamp * 1000);
-    return date.toLocaleString();
-  } catch (error) {
-    return 'N/A';
-  }
 }
 
 /**

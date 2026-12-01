@@ -48,6 +48,31 @@ function initAchievements() {
       await fetchAchievements(btn.dataset.sort);
     });
   });
+
+  // Auto-load from URL query params (e.g. navigated here from search history)
+  autoLoadFromQueryParams();
+}
+
+/**
+ * If the page URL contains app_id/steam_id (and optional sort_by) query params,
+ * pre-fill the forms and automatically load the schema + achievements.
+ * Used when navigating here from a search history entry on another page.
+ */
+async function autoLoadFromQueryParams() {
+  const params = new URLSearchParams(window.location.search);
+  const appId = params.get('app_id');
+  const steamId = params.get('steam_id');
+  const sortBy = params.get('sort_by') || 'display_name';
+
+  if (!appId) return;
+
+  document.getElementById('app_id').value = appId;
+  await loadGameSchema();
+
+  if (steamId) {
+    document.getElementById('steam_id').value = steamId;
+    await fetchAchievements(sortBy);
+  }
 }
 
 /**
