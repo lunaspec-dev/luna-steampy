@@ -4,7 +4,7 @@ from pathlib import Path
 import time
 import uuid
 
-# Allows use of modules from the parent directory; program/endpoints/etc. without needing to install them as packages
+# Allows use of modules from the parent directory; program/endpoints/etc. without needed to install them as packages
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from flask import Flask, render_template, request, jsonify, session
@@ -20,10 +20,15 @@ from endpoints.ISteamUserStats import ISteamUserStats
 from database.cache import APICache
 from database.search_history import SearchHistoryManager
 
+# Calculate absolute paths relative to this app.py file
+app_dir = Path(__file__).parent
+templates_path = str(app_dir / FLASK_CONFIG.get('template_folder', 'templates'))
+static_path = str(app_dir / FLASK_CONFIG.get('static_folder', 'static'))
+
 app = Flask(
     __name__,
-    template_folder=FLASK_CONFIG.get('template_folder', 'templates'),
-    static_folder=FLASK_CONFIG.get('static_folder', 'static')
+    template_folder=templates_path,
+    static_folder=static_path
 )
 
 # Auto-generate FLASK_SESSION_SECRET_KEY if not in env (for session signing)
@@ -352,4 +357,8 @@ def api_clear_history():
         return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
-    app.run(debug=FLASK_CONFIG.get('debug', True), host=FLASK_CONFIG.get('host', '0.0.0.0'), port=FLASK_CONFIG.get('port', 5000))
+    app.run(
+        debug=FLASK_CONFIG.get('debug', False),
+        host=FLASK_CONFIG.get('host', '0.0.0.0'),
+        port=FLASK_CONFIG.get('port', 5000)
+    )

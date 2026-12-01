@@ -96,6 +96,11 @@ dotenv.load_dotenv(auth_file)
 CONFIG = load_config()
 FLASK_CONFIG = load_flask_config()
 
+# Override Flask host/port/debug from env if set, otherwise use config defaults
+FLASK_CONFIG['host'] = os.getenv('FLASK_HOST') or FLASK_CONFIG.get('host', '0.0.0.0')
+FLASK_CONFIG['port'] = int(os.getenv('FLASK_PORT') or FLASK_CONFIG.get('port', 5000))
+FLASK_CONFIG['debug'] = os.getenv('FLASK_DEBUG', '').lower() == 'true' or FLASK_CONFIG.get('debug', False)
+
 # Expose configuration values
 PERSONAL_STEAM_ID = os.getenv("PERSONAL_STEAM_ID")
 
