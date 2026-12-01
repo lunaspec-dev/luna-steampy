@@ -8,27 +8,59 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
-import requests # Handles the HTTP requests to the Steam API
-
 import os # Handles the environment variables for the Steam API key as well as the file paths for the JSON files that will be created
 import dotenv # Handles the loading of environment variables from a .env file
 import json # Handles the JSON data returned from the Steam API
 
 import time # Handles the time delays between requests to the Steam API
-
-import logging # Handles the logging of errors and other information
 from datetime import datetime # For converting unix timestamps to human-readable format
 
-import tqdm # This isnt strictly necessary, but it's an easy library to use for progress bars
-# Some requests will need to be done in small batches over time as to not upset the Steam overlords.
+import logging # Handles the logging of errors and other information
 
+import requests # Handles the HTTP requests to the Steam API
+from functools import wraps # Used for creating decorators to add functionality to functions, such as caching and error handling
+from concurrent.futures import ThreadPoolExecutor # Handles concurrent requests to the Steam API, this will help speed up the process of fetching data from the API
+
+
+# Custom imports
 from database import MongoDBManager # Handles the database connections and operations
+
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s') # basic logging configuration
 auth_file = Path(__file__).parent.parent / "auth" / ".env" # Get the path to the .env file relative to this script
 dotenv.load_dotenv(auth_file) # Load environment variables from .env file
 
-def load_available_endpoints(endpoints_info_file_path="config/steam_api_endpoints_info.json") -> dict:
+
+def timed(label=None):
+    """Module-level decorator to measure execution time and inject _timing into result dict.
+    
+    Automatically adds '_timing' (in seconds) to returned dict without manual code.
+    
+    Args:
+        label (str, optional): Custom label for timing output. If None, uses function name.
+        
+    Usage:
+        @timed("[API] fetch_user_achievements")
+        def fetch_user_achievements(self, steamid, appid):
+            return self.manager.fetch_user_achievements(steamid, appid)
+            
+    Result automatically includes '_timing' key with execution time in seconds.
+    """
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            start = time.time()
+            result = func(*args, **kwargs)
+            elapsed = time.time() - start
+            if isinstance(result, dict):
+                result['_timing'] = elapsed
+            tag = label or f"[TIMER] {func.__name__}"
+            print(f"{tag}: {elapsed:.3f}s")
+            return result
+        return wrapper
+    return decorator
+
+def load_available_endpoints(endpoints_info_file_path="config_data/steam_api_endpoints_info.json") -> dict:
     """Load available Steam API endpoints from a JSON file."""
     endpoints_file = Path(__file__).parent / endpoints_info_file_path
     try:
@@ -39,7 +71,7 @@ def load_available_endpoints(endpoints_info_file_path="config/steam_api_endpoint
         logging.error(f"Failed to load endpoints file: {e}")
         return {}
 
-def load_error_codes(error_codes_path="config/api_error_codes.json") -> dict:
+def load_error_codes(error_codes_path="config_data/api_error_codes.json") -> dict:
     """Load HTTP error codes and descriptions from a JSON file."""
     error_file = Path(__file__).parent / error_codes_path
     try:
@@ -182,9 +214,23 @@ class SteamAPIHandler:
         request_url = f"{api_url}{endpoint}"
 
         try:
+            # Time the HTTP request
+            start_request = time.time()
             response = requests.get(request_url, params=params)
+            request_time = time.time() - start_request
+            
+            # Time the JSON parsing
+            start_parse = time.time()
             json_response = response.json()
+            parse_time = time.time() - start_parse
+            
+            # Time the validation
+            start_validate = time.time()
             validated_response = self._check_response(response.status_code, json_response)
+            validate_time = time.time() - start_validate
+            
+            # Optional: Log breakdown (comment out if too verbose)
+            print(f"  [BREAKDOWN] Network: {request_time:.3f}s | Parse: {parse_time:.3f}s | Validate: {validate_time:.3f}s")
             
             if return_status:
                 return response.status_code, validated_response
@@ -197,14 +243,44 @@ class SteamAPIHandler:
                 return 500, error_response
             return error_response
 
-def main():
-    # Example usage of the SteamAPIHandler class
-    steam_api_handler = SteamAPIHandler()
+    def run_parallel_requests(self, *tasks):
+        """Execute multiple request methods in parallel with timing.
+        
+        Args:
+            *tasks: Tuples of (method, args_tuple)
+            
+        Example:
+            raw, schema = self.run_parallel(
+                (self.fetch_user_achievements, (steam_id, app_id)),
+                (self.fetch_schema_for_game, (app_id,))
+            )
+        """
+        with ThreadPoolExecutor(max_workers=len(tasks)) as executor:
+            futures = []
+            for method, args in tasks:
+                future = executor.submit(method, *args)
+                futures.append(future)
+            
+            results = []
+            for future in futures:
+                result = future.result()
+                results.append(result)
+            return tuple(results)
     
-    # Display available endpoints
-    steam_api_handler.display_available_endpoints()
+def main():
+    # Example usage of SteamAPIHandler
+    api_handler = SteamAPIHandler()
 
-    print("\nMaking a sample API request to ISteamUser...")
+    # timed decorator example
+    @timed("[API] fetch_user_achievements")
+    def fetch_user_achievements(steamid, appid):
+        return api_handler._make_api_request(
+            endpoint="/ISteamUserStats/GetUserStatsForGame/v2/",
+            params={"steamid": steamid, "appid": appid}
+        )
+
+    # Allows for timing of calls to the Steam API and logging of execution time without manual code in each function.
+    # You'll see this in other parts of the codebase where we want to measure execution time for API calls.
 
 if __name__ == "__main__":
     main()

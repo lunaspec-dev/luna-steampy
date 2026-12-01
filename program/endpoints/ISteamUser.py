@@ -281,7 +281,8 @@ class ISteamUser(SteamAPIHandler):
 
     def fetch_player_summaries(self, steamids: str) -> dict:
         """Get profile information for one or more Steam users."""
-        endpoint = self._build_endpoint("GetPlayerSummaries")
+        # GetPlayerSummaries is only published as v2 by Steam (unlike most other ISteamUser endpoints which use v1).
+        endpoint = self._build_endpoint("GetPlayerSummaries", version="v2")
         params = {"steamids": steamids}
         return self._make_api_request(endpoint, params)
 
@@ -291,6 +292,63 @@ class ISteamUser(SteamAPIHandler):
             raise ValueError("No players data found in the response - check if the Steam IDs are valid.")
         
         return response.get("response", {}).get("players", [])
+
+    def _format_player_summary(self, player: dict) -> dict:
+        """Format a single raw player summary into a frontend-friendly structure.
+        
+        Args:
+            player (dict): Raw player entry from GetPlayerSummaries response.
+            
+        Returns:
+            dict: Formatted player with steamid, personaname, and nested 'data' details.
+        """
+        PERSONA_STATES = {
+            0: "Offline",
+            1: "Online",
+            2: "Busy",
+            3: "Away",
+            4: "Snooze",
+            5: "Looking to trade",
+            6: "Looking to play",
+        }
+
+        return {
+            "steamid": player.get("steamid"),
+            "personaname": player.get("personaname"),
+            "data": {
+                "avatar": {
+                    "small": player.get("avatar", ""),
+                    "medium": player.get("avatarmedium", ""),
+                    "full": player.get("avatarfull", ""),
+                },
+                "profileurl": player.get("profileurl", "#"),
+                "current_state_readable": PERSONA_STATES.get(player.get("personastate"), "Unknown"),
+                "timecreatedreadable": self._convert_unix_timestamp(player.get("timecreated")),
+                "lastlogoff": self._convert_unix_timestamp(player.get("lastlogoff")),
+                "location": {
+                    "country": player.get("loccountrycode", ""),
+                    "locstatecode": player.get("locstatecode", ""),
+                },
+                "extra": {
+                    "primaryclanid": player.get("primaryclanid", ""),
+                },
+            },
+        }
+
+    def get_formatted_player_summaries(self, steamids: str) -> list:
+        """Get formatted profile information for one or more Steam users.
+        
+        Full pipeline: fetch raw summaries → format with frontend-friendly structure → return usable data.
+        
+        Args:
+            steamids (str): Comma-separated Steam IDs to look up.
+            
+        Returns:
+            list: Formatted player summaries (steamid, personaname, nested data dict).
+        """
+        raw = self.fetch_player_summaries(steamids)
+        players = self._retrieve_player_summaries_from_response(raw)
+        return [self._format_player_summary(player) for player in players]
 
     def resolve_vanity_url(self, vanityurl: str) -> dict:
         """Resolve a custom Steam URL to a Steam ID."""
@@ -306,29 +364,7 @@ class ISteamUser(SteamAPIHandler):
 def main():
     """Example usage of the ISteamUser class."""
 
-    # Example usage of the ISteamUser class
     steam_user = ISteamUser()
-    
-    # friend_list = steam_user.fetch_friend_list(PERSONAL_STEAM_ID)
-    # print(friend_list)
-
-    # print("\nFormatted friends list grouped by relationship:")
-    # formatted_friends = steam_user.get_formatted_friends_list(PERSONAL_STEAM_ID, group_by_relationship=True, sort_by="friend_since")
-    # print(formatted_friends)
-
-    # print("\nFetching player bans for the user:")
-    # player_bans = steam_user.get_formatted_player_bans(PERSONAL_STEAM_ID, sort_by="is_banned")
-    # print(player_bans)
-
-    # print("\nFetching ban categories for a single user:")
-    # ban_categories = steam_user.get_formatted_player_bans(PERSONAL_STEAM_ID, group_by_ban_category=True)
-    # print(ban_categories)
-
-    # print("\nFetching user bans for multiple users:")
-    # multiple_steam_ids = ",".join([entry["steamid"] for entry in EXAMPLE_STEAM_IDS.values()])
-    # multiple_bans = steam_user.get_formatted_player_bans(multiple_steam_ids, group_by_ban_category=True)
-    # print(multiple_bans)
-
     user_summaries = steam_user._retrieve_player_summaries_from_response(steam_user.fetch_player_summaries(PERSONAL_STEAM_ID))
     print("\nUser summaries:")
     print(user_summaries)
